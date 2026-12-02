@@ -28,6 +28,11 @@ class ManusTunnelTests(unittest.TestCase):
             missing = str(Path(directory) / "missing.pem")
             self.assertEqual(main(["tunnel", "manus", "--url", "ws://127.0.0.1:3000/tunnel", "--client-id", "client", "--key", missing, "--no-reconnect"]), 2)
 
+    def test_cli_help_exposes_auto_enrollment(self):
+        with self.assertRaises(SystemExit) as raised:
+            main(["tunnel", "manus", "--help"])
+        self.assertEqual(raised.exception.code, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

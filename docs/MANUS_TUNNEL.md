@@ -6,7 +6,18 @@ Limbo can connect an existing local app to the deployed Limbo Tunnel server with
 python -m pip install -e '.[manus-tunnel]'
 ```
 
-Create a one-time hostname-bound share invite with the protected admin API or an operator terminal script, then give only the invite token to the project owner. No dashboard is required. The invite is single-use and short-lived; enrollment automatically registers the assigned hostname. The private key is written with mode `0600` and never sent to Manus:
+The recommended no-token flow uses a server-brokered temporary enrollment. `ADMIN_TOKEN` remains server-side; the user receives neither it nor a manual enrollment token. The broker applies rate limits and the temporary client expires automatically. The private key is written with mode `0600` and never sent to Manus:
+
+```bash
+python -m pip install "limbo33[manus-tunnel]"
+limbo tunnel manus \
+  --url wss://limbotunnel.example.com/tunnel \
+  --auto-enroll \
+  --name "My Limbo project" \
+  --local-origin http://127.0.0.1:8000
+```
+
+The command prints a temporary `/preview/<id>` URL after automatic enrollment. Keep the process running while sharing the URL; stopping it or expiry disables the preview. For controlled operator sharing, the existing single-use invite flow remains supported:
 
 ```python
 from limbo import ManusTunnelClient
@@ -23,7 +34,7 @@ client, result = ManusTunnelClient.enroll(
 client.run_forever()
 ```
 
-The client signs the server challenge with Ed25519, sends heartbeats, reconnects with exponential backoff, forwards registered HTTP hostnames to the local Limbo server, and relays WebSocket frames. For the normal-user flow, the operator creates the hostname-bound invite and shares only its one-time token; the client enrollment then registers the hostname automatically.
+The client signs the server challenge with Ed25519, sends heartbeats, reconnects with exponential backoff, forwards HTTP requests through the temporary preview path or registered hostname, and relays WebSocket frames.
 
 ```bash
 python -m pip install "limbo33[manus-tunnel]"
@@ -36,7 +47,7 @@ limbo tunnel manus \
   --local-origin http://127.0.0.1:8000
 ```
 
-The command prints the assigned share hostname after successful enrollment. The user does not need `ADMIN_TOKEN` and does not need to call a separate hostname-registration API.
+The user does not need `ADMIN_TOKEN` or a separate hostname-registration API in either flow.
 
 For production, run the client as a supervised process alongside Limbo. Store the private key outside source control, use `wss://`, and revoke the client or hostname through the protected operator API when the key or host is no longer trusted.
 

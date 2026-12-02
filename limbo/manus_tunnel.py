@@ -182,6 +182,20 @@ class ManusTunnelClient:
         path = Path(key_path).expanduser(); path.write_bytes(private_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())); os.chmod(path, 0o600)
         return cls(tunnel_url, client_id, private_key, **kwargs), result
 
+    @classmethod
+    def auto_enroll(cls, enrollment_url: str, tunnel_url: str, name: str, key_path: str | Path, **kwargs):
+        serialization, ed25519 = _require_crypto(); private_key = ed25519.Ed25519PrivateKey.generate(); public = private_key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+        body = json.dumps({"name": name, "publicKey": _b64url(public)}).encode()
+        request = urllib.request.Request(enrollment_url.rstrip("/") + "/api/public/auto-enroll", data=body, headers={"content-type": "application/json", "user-agent": "limbo-manus-client/1.0"}, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=15) as response: result = json.loads(response.read())
+        except urllib.error.HTTPError as exc:
+            raise ManusTunnelError(f"Automatic enrollment failed with HTTP {exc.code}") from exc
+        client_id = str(result.get("clientId") or "")
+        if not client_id: raise ManusTunnelError("Automatic enrollment response omitted clientId")
+        path = Path(key_path).expanduser(); path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(private_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())); os.chmod(path, 0o600)
+        return cls(tunnel_url, client_id, private_key, **kwargs), result
+
     def _send(self, message: dict) -> None:
         tunnel = self._tunnel
         if tunnel is None: raise ManusTunnelError("Tunnel is not connected")

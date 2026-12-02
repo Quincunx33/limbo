@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3 — 2026-12-02
+
+- Added server-brokered self-service enrollment via `limbo tunnel manus --auto-enroll`; users do not receive `ADMIN_TOKEN` or a manual enrollment token.
+- Added temporary path-based preview links, per-source enrollment rate limiting, and automatic self-service client expiry.
+
 ## 1.0.2 — 2026-11-23
 
 - Added hostname-bound one-time share invites with automatic client enrollment and hostname registration.

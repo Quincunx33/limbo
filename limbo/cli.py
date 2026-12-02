@@ -154,11 +154,12 @@ def main(argv: list[str] | None = None) -> int:
     delete.add_argument("name"); delete.add_argument("--confirm", action="store_true")
     manus = tunnel_sub.add_parser("manus", help="run the native Manus Tunnel client")
     manus.add_argument("--url", required=True, help="wss:// Manus tunnel endpoint")
-    manus.add_argument("--client-id", required=True)
-    manus.add_argument("--key", required=True, help="PEM Ed25519 private-key path")
+    manus.add_argument("--client-id", default=None)
+    manus.add_argument("--key", default=".limbo/manus-ed25519.pem", help="PEM Ed25519 private-key path")
     manus.add_argument("--name", default=None, help="display name used during automatic enrollment")
     manus.add_argument("--enrollment-token", default=None, help="one-time hostname-bound share invite; can also use LIMBO_MANUS_ENROLLMENT_TOKEN")
     manus.add_argument("--enrollment-url", default=None, help="HTTP(S) enrollment origin; derived from --url when omitted")
+    manus.add_argument("--auto-enroll", action="store_true", help="create a temporary self-service tunnel without a user token")
     manus.add_argument("--local-origin", default="http://127.0.0.1:8000")
     manus.add_argument("--no-reconnect", action="store_true")
     args = parser.parse_args(argv)
@@ -297,12 +298,20 @@ def main(argv: list[str] | None = None) -> int:
         try:
             enrollment_token = args.enrollment_token or os.environ.get("LIMBO_MANUS_ENROLLMENT_TOKEN")
             if enrollment_token:
+                if not args.client_id: raise ManusTunnelError("--client-id is required with an enrollment token")
                 parsed = urlsplit(args.url)
                 enrollment_url = args.enrollment_url or f"{'https' if parsed.scheme == 'wss' else 'http'}://{parsed.netloc}"
                 client, enrollment = ManusTunnelClient.enroll(enrollment_url, args.url, enrollment_token, args.client_id, args.name or args.client_id, args.key, local_origin=args.local_origin, reconnect=not args.no_reconnect)
                 if enrollment.get("hostname"):
                     print(f"Limbo Manus share ready at hostname {enrollment['hostname']}")
+            elif args.auto_enroll:
+                parsed = urlsplit(args.url)
+                enrollment_url = args.enrollment_url or f"{'https' if parsed.scheme == 'wss' else 'http'}://{parsed.netloc}"
+                client, enrollment = ManusTunnelClient.auto_enroll(enrollment_url, args.url, args.name or "Limbo preview", args.key, local_origin=args.local_origin, reconnect=not args.no_reconnect)
+                if enrollment.get("previewPath"):
+                    print(f"Limbo Manus preview ready at {enrollment_url.rstrip('/')}{enrollment['previewPath']}")
             else:
+                if not args.client_id: raise ManusTunnelError("--client-id is required unless --auto-enroll is used")
                 client = ManusTunnelClient.from_private_key(args.url, args.client_id, args.key, local_origin=args.local_origin, reconnect=not args.no_reconnect)
             print(f"Limbo Manus Tunnel client connected to {args.url} for {args.local_origin} (Ctrl+C to stop)")
             client.run_forever()
