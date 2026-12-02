@@ -7,8 +7,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/RELEASE-1.0.1-orange?style=for-the-badge" alt="Version 1.0.1" />
-  <img src="https://img.shields.io/badge/version-1.0.1-blue" alt="Version 1.0.1" />
+  <img src="https://img.shields.io/badge/RELEASE-1.0.2-orange?style=for-the-badge" alt="Version 1.0.2" />
+  <img src="https://img.shields.io/badge/version-1.0.2-blue" alt="Version 1.0.2" />
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" />
 </p>
@@ -23,9 +23,9 @@
 ---
 
 > [!WARNING]
-> **1.0.1 RELEASE — Limbo**
+> **1.0.2 RELEASE — Limbo**
 >
-> Limbo is versioned as 1.0.1, but it remains under active development and is **not production-certified**. Features, APIs, and behavior may change without a compatibility guarantee. Some roadmap phases remain open, and some integrations are experimental or unsupported. Use it for evaluation and testing; do not assume production readiness. Review the status, capability matrix, threat model, and release checklist before deployment.
+> Limbo is versioned as 1.0.2, but it remains under active development and is **not production-certified**. Features, APIs, and behavior may change without a compatibility guarantee. Some roadmap phases remain open, and some integrations are experimental or unsupported. Use it for evaluation and testing; do not assume production readiness. Review the status, capability matrix, threat model, and release checklist before deployment.
 
 ## What is Limbo?
 
@@ -36,7 +36,7 @@ It combines a lightweight HTTP server and routing layer with backend building bl
 - **PyPI distribution name:** `limbo33`
 - **Python import package:** `limbo`
 - **CLI command:** `limbo`
-- **Current development version:** `1.0.1`
+- **Current development version:** `1.0.2`
 - **Python:** `3.10+`
 - **License:** MIT
 
@@ -69,9 +69,10 @@ To share a local Limbo project temporarily through a compatible Manus Tunnel ser
 python -m pip install "limbo33[manus-tunnel]"
 ```
 
-The extra adds Ed25519 signing support; the normal `limbo33` installation remains dependency-free. Enroll a client with a one-time token, register its public hostname on the tunnel server, and start the client with:
+The extra adds Ed25519 signing support; the normal `limbo33` installation remains dependency-free. An operator creates a short-lived, hostname-bound share invite through the protected terminal API. The project owner receives only the one-time token and starts the client; enrollment and hostname registration then happen automatically:
 
 ```bash
+export LIMBO_MANUS_ENROLLMENT_TOKEN="ONE_TIME_SHARE_TOKEN"
 limbo tunnel manus \
   --url wss://tunnel.example.com/tunnel \
   --client-id my-limbo-project \
@@ -79,7 +80,7 @@ limbo tunnel manus \
   --local-origin http://127.0.0.1:8000
 ```
 
-See the [Manus Tunnel guide](docs/MANUS_TUNNEL.md) for enrollment, hostname routing, HTTP/WebSocket forwarding, reconnects, and deployment security. Keep the private key out of source control and retain bearer-token protection on the tunnel server's admin APIs.
+The command prints the assigned share hostname. The project owner does not need `ADMIN_TOKEN` or a dashboard. See the [Manus Tunnel guide](docs/MANUS_TUNNEL.md) for enrollment, hostname routing, HTTP/WebSocket forwarding, reconnects, and deployment security. Keep the private key out of source control and retain bearer-token protection on the tunnel server's admin APIs.
 
 ## Get started
 

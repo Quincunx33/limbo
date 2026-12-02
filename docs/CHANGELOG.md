@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 — 2026-11-23
+
+- Added hostname-bound one-time share invites with automatic client enrollment and hostname registration.
+- Added `limbo tunnel manus --enrollment-token` and `LIMBO_MANUS_ENROLLMENT_TOKEN` support.
+- Added a protected admin API for creating temporary project-share invites without requiring a web dashboard.
+
 ## 1.0.1 — 2026-11-23
 
 - Added the optional native Manus Tunnel client with Ed25519 authentication, HTTP/WebSocket forwarding, heartbeat reconnects, CLI support, and `cryptography` extra.
