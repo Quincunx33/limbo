@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4 — 2026-12-02
+
+- Routed self-service enrollment through `/api/enroll/auto` for compatibility with public hosting ingress while retaining the original broker endpoint.
+
 ## 1.0.3 — 2026-12-02
 
 - Added server-brokered self-service enrollment via `limbo tunnel manus --auto-enroll`; users do not receive `ADMIN_TOKEN` or a manual enrollment token.
