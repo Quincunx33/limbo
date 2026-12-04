@@ -5,6 +5,7 @@
 - Added bounded short HTTPS polling transport for Manus Tunnel; it is now the default CLI transport and does not require a persistent WebSocket connection.
 - Retained the existing WSS transport behind `--transport wss` for compatible deployments.
 - Added bounded polling sessions, challenge authentication, heartbeat handling, reconnect support, and CLI documentation for HTTPS endpoints.
+- New automatic enrollments use `/api/preview/<id>` for gateway compatibility; the original `/preview/<id>` route remains supported.
 
 ## 1.0.4 — 2026-12-02
 

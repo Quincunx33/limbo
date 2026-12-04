@@ -17,7 +17,7 @@ limbo tunnel manus \
   --local-origin http://127.0.0.1:8000
 ```
 
-Short HTTPS polling is the default transport, so the tunnel client does not require a persistent WebSocket or long-poll connection. The command prints a temporary `/preview/<id>` URL after automatic enrollment. Keep the process running while sharing the URL; stopping it or expiry disables the preview. The existing WSS transport remains available with `--transport wss` for compatible hosts. For controlled operator sharing, the existing single-use invite flow remains supported:
+Short HTTPS polling is the default transport, so the tunnel client does not require a persistent WebSocket or long-poll connection. The command prints a temporary `/api/preview/<id>` URL after automatic enrollment. Existing `/preview/<id>` links remain valid. Keep the process running while sharing the URL; stopping it or expiry disables the preview. The existing WSS transport remains available with `--transport wss` for compatible hosts. For controlled operator sharing, the existing single-use invite flow remains supported:
 
 ```python
 from limbo import ManusTunnelClient
