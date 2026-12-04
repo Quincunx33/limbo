@@ -17,7 +17,7 @@ limbo tunnel manus \
   --local-origin http://127.0.0.1:8000
 ```
 
-The command prints a temporary `/preview/<id>` URL after automatic enrollment. Keep the process running while sharing the URL; stopping it or expiry disables the preview. For controlled operator sharing, the existing single-use invite flow remains supported:
+The command prints a temporary `/api/preview/<id>` URL after automatic enrollment. This API-prefixed path is compatible with public hosting ingress; the server also preserves `/preview/<id>` for existing clients. Keep the process running while sharing the URL; stopping it or expiry disables the preview. For controlled operator sharing, the existing single-use invite flow remains supported:
 
 ```python
 from limbo import ManusTunnelClient

@@ -3,6 +3,7 @@
 ## 1.0.4 — 2026-12-02
 
 - Routed self-service enrollment through `/api/enroll/auto` for compatibility with public hosting ingress while retaining the original broker endpoint.
+- Returned self-service previews through `/api/preview/<id>` for the same ingress compatibility; the server retains `/preview/<id>` as a backward-compatible alias.
 
 ## 1.0.3 — 2026-12-02
 
