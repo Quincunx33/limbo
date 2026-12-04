@@ -11,13 +11,13 @@ The recommended no-token flow uses a server-brokered temporary enrollment. `ADMI
 ```bash
 python -m pip install "limbo33[manus-tunnel]"
 limbo tunnel manus \
-  --url wss://limbotunnel.example.com/tunnel \
+  --url https://limbotunnel.example.com \
   --auto-enroll \
   --name "My Limbo project" \
   --local-origin http://127.0.0.1:8000
 ```
 
-The command prints a temporary `/preview/<id>` URL after automatic enrollment. Keep the process running while sharing the URL; stopping it or expiry disables the preview. For controlled operator sharing, the existing single-use invite flow remains supported:
+Short HTTPS polling is the default transport, so the tunnel client does not require a persistent WebSocket or long-poll connection. The command prints a temporary `/preview/<id>` URL after automatic enrollment. Keep the process running while sharing the URL; stopping it or expiry disables the preview. The existing WSS transport remains available with `--transport wss` for compatible hosts. For controlled operator sharing, the existing single-use invite flow remains supported:
 
 ```python
 from limbo import ManusTunnelClient
@@ -34,7 +34,7 @@ client, result = ManusTunnelClient.enroll(
 client.run_forever()
 ```
 
-The client signs the server challenge with Ed25519, sends heartbeats, reconnects with exponential backoff, forwards HTTP requests through the temporary preview path or registered hostname, and relays WebSocket frames.
+The client signs the server challenge with Ed25519, sends heartbeats, reconnects with exponential backoff, and forwards HTTP requests through the temporary preview path or registered hostname. Polling adds HTTPS request overhead and is intended primarily for HTTP project previews; the existing WSS mode retains the separate WebSocket relay path for compatible deployments.
 
 ```bash
 python -m pip install "limbo33[manus-tunnel]"

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5 — 2026-12-05
+
+- Added bounded short HTTPS polling transport for Manus Tunnel; it is now the default CLI transport and does not require a persistent WebSocket connection.
+- Retained the existing WSS transport behind `--transport wss` for compatible deployments.
+- Added bounded polling sessions, challenge authentication, heartbeat handling, reconnect support, and CLI documentation for HTTPS endpoints.
+
 ## 1.0.4 — 2026-12-02
 
 - Routed self-service enrollment through `/api/enroll/auto` for compatibility with public hosting ingress while retaining the original broker endpoint.

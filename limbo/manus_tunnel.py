@@ -161,9 +161,10 @@ class _WebSocketClient:
 class ManusTunnelClient:
     """Bridge a local Limbo HTTP/WebSocket server to Manus Tunnel."""
 
-    def __init__(self, tunnel_url: str, client_id: str, private_key, *, local_origin: str = "http://127.0.0.1:8000", reconnect: bool = True, heartbeat_seconds: float = 10.0):
-        self.tunnel_url = tunnel_url; self.client_id = client_id; self.private_key = private_key; self.local_origin = local_origin.rstrip("/"); self.reconnect = reconnect; self.heartbeat_seconds = heartbeat_seconds
-        self._tunnel: _WebSocketClient | None = None; self._stop = threading.Event(); self._send_lock = threading.Lock(); self._websockets: dict[str, _WebSocketClient] = {}; self._http: dict[str, dict] = {}
+    def __init__(self, tunnel_url: str, client_id: str, private_key, *, local_origin: str = "http://127.0.0.1:8000", reconnect: bool = True, heartbeat_seconds: float = 10.0, transport: str = "polling"):
+        self.tunnel_url = tunnel_url; self.client_id = client_id; self.private_key = private_key; self.local_origin = local_origin.rstrip("/"); self.reconnect = reconnect; self.heartbeat_seconds = heartbeat_seconds; self.transport = transport
+        if self.transport not in {"polling", "wss"}: raise ValueError("transport must be polling or wss")
+        self._tunnel: _WebSocketClient | None = None; self._polling_token: str | None = None; self._stop = threading.Event(); self._send_lock = threading.Lock(); self._websockets: dict[str, _WebSocketClient] = {}; self._http: dict[str, dict] = {}
         serialization, _ = _require_crypto(); self.public_key = private_key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
 
     @classmethod
@@ -196,10 +197,29 @@ class ManusTunnelClient:
         path = Path(key_path).expanduser(); path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(private_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())); os.chmod(path, 0o600)
         return cls(tunnel_url, client_id, private_key, **kwargs), result
 
+    def _polling_origin(self) -> str:
+        parsed = urlsplit(self.tunnel_url)
+        if parsed.scheme not in {"http", "https", "ws", "wss"} or not parsed.netloc: raise ManusTunnelError("Polling tunnel URL must include a hostname")
+        return f"{'https' if parsed.scheme in {'wss', 'https'} else 'http'}://{parsed.netloc}"
+
+    def _polling_request(self, path: str, *, method: str = "GET", body: dict | None = None, timeout: float = 30.0) -> dict:
+        payload = None if body is None else json.dumps(body).encode()
+        request = urllib.request.Request(self._polling_origin() + path, data=payload, headers={"content-type": "application/json", "user-agent": "limbo-manus-client/1.0"}, method=method)
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response: return json.loads(response.read())
+        except urllib.error.HTTPError as exc:
+            raise ManusTunnelError(f"Polling request failed with HTTP {exc.code}") from exc
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ManusTunnelError("Polling transport request failed") from exc
+
     def _send(self, message: dict) -> None:
-        tunnel = self._tunnel
-        if tunnel is None: raise ManusTunnelError("Tunnel is not connected")
-        with self._send_lock: tunnel.send(json.dumps(message))
+        with self._send_lock:
+            if self.transport == "polling":
+                if not self._polling_token: raise ManusTunnelError("Polling tunnel is not connected")
+                self._polling_request(f"/api/transport/message?token={self._polling_token}", method="POST", body=message, timeout=30.0); return
+            tunnel = self._tunnel
+            if tunnel is None: raise ManusTunnelError("Tunnel is not connected")
+            tunnel.send(json.dumps(message))
 
     def _authenticate(self, tunnel: _WebSocketClient) -> None:
         opcode, raw = tunnel.recv(); challenge = json.loads(raw.decode())
@@ -244,20 +264,35 @@ class ManusTunnelClient:
                 self._send({"version": 1, "type": "ws_close", "connectionId": message["connectionId"], "code": 1000}); self._websockets.pop(message["connectionId"], None)
         threading.Thread(target=relay, name="limbo-manus-ws", daemon=True).start()
 
+    def _handle_message(self, message: dict) -> None:
+        kind = message.get("type")
+        if kind == "heartbeat_ack": return
+        if kind == "http_request": self._http[message["requestId"]] = {**message, "body": bytearray()}
+        elif kind == "http_request_chunk" and message.get("requestId") in self._http: self._http[message["requestId"]]["body"].extend(_unb64url(message["data"]))
+        elif kind == "http_end" and message.get("requestId") in self._http: self._serve_http(message["requestId"], self._http.pop(message["requestId"]))
+        elif kind == "http_cancel": self._http.pop(message.get("requestId"), None)
+        elif kind == "ws_open": self._open_websocket(message)
+        elif kind == "ws_frame" and message.get("connectionId") in self._websockets: self._websockets[message["connectionId"]].send(_unb64url(message["data"]), binary=bool(message.get("binary")))
+        elif kind == "ws_close" and message.get("connectionId") in self._websockets: self._websockets.pop(message["connectionId"]).close(message.get("code", 1000), "upstream closed")
+
+    def _run_polling(self) -> None:
+        challenge = self._polling_request("/api/transport/challenge")
+        timestamp = int(time.time() * 1000); message = f"limbo-tunnel-v1|{self.client_id}|{challenge['challenge']}|{timestamp}"; signature = self.private_key.sign(message.encode())
+        connected = self._polling_request("/api/transport/connect", method="POST", body={"challengeId": challenge["challengeId"], "clientId": self.client_id, "publicKey": _b64url(self.public_key), "timestamp": timestamp, "signature": _b64url(signature)})
+        self._polling_token = str(connected.get("token") or "")
+        if not self._polling_token: raise ManusTunnelError("Polling connection omitted token")
+        threading.Thread(target=self._heartbeat, args=(None,), daemon=True).start()
+        while not self._stop.is_set():
+            result = self._polling_request(f"/api/transport/poll?token={self._polling_token}", timeout=35.0)
+            for message in result.get("messages", []): self._handle_message(message)
+
     def run_once(self) -> None:
+        if self.transport == "polling": return self._run_polling()
         tunnel = _WebSocketClient.connect(self.tunnel_url); self._tunnel = tunnel; self._authenticate(tunnel); threading.Thread(target=self._heartbeat, args=(tunnel,), daemon=True).start()
         while not self._stop.is_set():
             received = tunnel.recv()
             if received is None: break
-            _, raw = received; message = json.loads(raw.decode()); kind = message.get("type")
-            if kind == "heartbeat_ack": continue
-            if kind == "http_request": self._http[message["requestId"]] = {**message, "body": bytearray()}
-            elif kind == "http_request_chunk" and message.get("requestId") in self._http: self._http[message["requestId"]]["body"].extend(_unb64url(message["data"]))
-            elif kind == "http_end" and message.get("requestId") in self._http: self._serve_http(message["requestId"], self._http.pop(message["requestId"]))
-            elif kind == "http_cancel": self._http.pop(message.get("requestId"), None)
-            elif kind == "ws_open": self._open_websocket(message)
-            elif kind == "ws_frame" and message.get("connectionId") in self._websockets: self._websockets[message["connectionId"]].send(_unb64url(message["data"]), binary=bool(message.get("binary")))
-            elif kind == "ws_close" and message.get("connectionId") in self._websockets: self._websockets.pop(message["connectionId"]).close(message.get("code", 1000), "upstream closed")
+            _, raw = received; self._handle_message(json.loads(raw.decode()))
 
     def run_forever(self, *, backoff_seconds: float = 1.0) -> None:
         while not self._stop.is_set():
@@ -267,6 +302,7 @@ class ManusTunnelClient:
             finally:
                 if self._tunnel: self._tunnel.close()
                 self._tunnel = None
+                self._polling_token = None
             if self.reconnect: self._stop.wait(backoff_seconds); backoff_seconds = min(backoff_seconds * 2, 30.0)
 
     def stop(self) -> None:
@@ -274,3 +310,7 @@ class ManusTunnelClient:
         for websocket in list(self._websockets.values()): websocket.close()
         self._websockets.clear()
         if self._tunnel: self._tunnel.close()
+        if self.transport == "polling" and self._polling_token:
+            try: self._polling_request(f"/api/transport/disconnect?token={self._polling_token}", method="POST", body={}, timeout=5.0)
+            except ManusTunnelError: pass
+        self._polling_token = None
